@@ -313,3 +313,46 @@ subject_of() {
   [ "$status" -eq 1 ]
   [[ "$output" == *"Not inside a git repository"* ]] || false
 }
+
+# --- Terminal safety -------------------------------------------------------
+
+# Names someone else controls, with an OSC "set window title" sequence, a
+# BEL, and an 8-bit CSI in them.
+ESC_NAME=$'evil\033]0;PWNED\007\302\233name'
+
+# Fails when $1 holds an ESC, BEL or 8-bit CSI other than the script's own
+# color codes (ESC "[" digits "m"). A positive check on purpose: bats does
+# not fail a test on a `! cmd` line unless it is the last one.
+no_foreign_escape() {
+  local stripped
+  stripped=$(printf '%s' "$1" | LC_ALL=C sed -E $'s/\033\\[[0-9;]*m//g')
+  [[ "$stripped" != *$'\033'* && "$stripped" != *$'\007'* && "$stripped" != *$'\302\233'* ]] || false
+}
+
+@test "a pulled file name can't send escape sequences to the terminal" {
+  # git prints the name quoted, as the text "\033]0;..."; echo -e used to
+  # turn that text back into real escape bytes.
+  [ -d "$TMP/other" ] || git clone -q "$TMP/remote.git" "$TMP/other"
+  (
+    cd "$TMP/other"
+    touch "$ESC_NAME"
+    git add . && git commit -qm "add a file"
+    git push -q origin main
+  )
+
+  run "$SCRIPT" my-feature
+  [ "$status" -eq 0 ]
+  no_foreign_escape "$output"
+  [[ "$output" == *"evil"* ]] || false
+}
+
+@test "git_log strips control characters but keeps the text around them" {
+  # Covers what git passes through unquoted, like "remote:" lines and
+  # commit subjects. Load just the color variables and helpers.
+  eval "$(sed -n '/^BOLD=/,/^}/p' "$SCRIPT")"
+
+  run git_log "$ESC_NAME"$'\tcafé'
+  [ "$status" -eq 0 ]
+  no_foreign_escape "$output"
+  [[ "$output" == *"evil]0;PWNEDname café"* ]] || false
+}

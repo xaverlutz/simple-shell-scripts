@@ -23,19 +23,32 @@
 set -euo pipefail
 
 # Colors and formatting
-BOLD='\033[1m'
-DIM='\033[2m'
-GREEN='\033[0;32m'
-RED='\033[0;31m'
-YELLOW='\033[0;33m'
-CYAN='\033[0;36m'
-RESET='\033[0m'
+BOLD=$'\033[1m'
+DIM=$'\033[2m'
+GREEN=$'\033[0;32m'
+RED=$'\033[0;31m'
+YELLOW=$'\033[0;33m'
+CYAN=$'\033[0;36m'
+RESET=$'\033[0m'
 
-log()     { echo -e "${BOLD}${CYAN}▶${RESET} $1"; }
-success() { echo -e "${BOLD}${GREEN}✅ $1${RESET}"; }
-error()   { echo -e "${BOLD}${RED}❌ $1${RESET}" >&2; }
-warning() { echo -e "${BOLD}${YELLOW}⚠ $1${RESET}"; }
-git_log() { echo -e "${DIM}  $1${RESET}"; }
+log()     { printf '%s\n' "${BOLD}${CYAN}▶${RESET} $1"; }
+success() { printf '%s\n' "${BOLD}${GREEN}✅ $1${RESET}"; }
+error()   { printf '%s\n' "${BOLD}${RED}❌ $1${RESET}" >&2; }
+warning() { printf '%s\n' "${BOLD}${YELLOW}⚠ $1${RESET}"; }
+
+# Output from git, which can carry text from whoever wrote the commits or
+# runs the remote: file names, commit subjects, "remote:" messages. Printed
+# with %s so git's own quoting of odd characters ("\033") stays text, and
+# with control characters removed, so none of it can drive the terminal
+# (retitle it, rewrite the screen, or set the clipboard via OSC 52).
+git_log() {
+  local line="${1//$'\t'/ }"
+  line="${line//[[:cntrl:]]/}"
+  # 8-bit controls (U+0080-U+009F, e.g. CSI): [[:cntrl:]] misses them
+  # outside UTF-8 locales.
+  line="${line//$'\302'[$'\200'-$'\237']/}"
+  printf '%s\n' "${DIM}  ${line}${RESET}"
+}
 
 run_git() {
   git "$@" 2>&1 | while IFS= read -r line; do
@@ -53,14 +66,14 @@ ONLY_KEY="simple-shell-scripts.only"
 show_help() {
   cat <<EOF
 
-$(echo -e "${BOLD}Usage:${RESET}") $(basename "$0") [OPTIONS]
+${BOLD}Usage:${RESET} $(basename "$0") [OPTIONS]
 
   Install simple-shell-scripts, or update an existing install.
   Clones (or updates) the repo, then symlinks its scripts into BINDIR:
   all of them, or the ones picked with --only.
   By default a fresh install follows the newest release tag (vX.Y.Z).
 
-$(echo -e "${BOLD}OPTIONS:${RESET}")
+${BOLD}OPTIONS:${RESET}
   --release     Follow the newest release tag (remembered)
   --main        Follow the tip of main (remembered)
   --tag <tag>   Pin to a specific tag, e.g. v1.2.0 (remembered)
@@ -71,7 +84,7 @@ $(echo -e "${BOLD}OPTIONS:${RESET}")
   --all         Check out and link every script again (the default)
   -h, --help    Show this help message and exit
 
-$(echo -e "${BOLD}ENVIRONMENT:${RESET}")
+${BOLD}ENVIRONMENT:${RESET}
   BINDIR                      Where to link the scripts (default: ~/.local/bin)
   SIMPLE_SHELL_SCRIPTS_DIR    Where to clone on a fresh install
                               (default: ~/.local/share/simple-shell-scripts)
