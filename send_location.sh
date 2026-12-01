@@ -111,28 +111,47 @@ UUID_RE='[0-9A-F]{8}-([0-9A-F]{4}-){3}[0-9A-F]{12}'
 TAB=$'\t'
 
 # --- Geocoding -------------------------------------------------------------
+# Python helper shared by both lookups: removes control and formatting
+# characters, so names from OpenStreetMap (which anyone can edit) or from
+# simctl cannot carry escape sequences into the terminal.
+CLEAN_PY='
+import unicodedata
+def clean(s):
+    s = str(s).replace("\t", " ").replace("\n", " ")
+    return "".join(c for c in s if unicodedata.category(c)[0] != "C")
+'
+
 get_coordinates() {
-    local city="$1"
-    local encoded_city=$(echo "$city" | sed 's/ /%20/g')
-    local url="https://nominatim.openstreetmap.org/search?q=${encoded_city}&format=json&limit=1"
+    local city="$1" response parsed
 
     step "Looking up ${C_BOLD}${city}${C_RESET} ${C_GRAY}(OpenStreetMap Nominatim)${C_RESET}"
 
-    # Nominatim's usage policy requires a descriptive User-Agent.
-    local response=$(curl -s -H "User-Agent: send_location.sh/1.0" "$url")
+    # --data-urlencode encodes the whole city, so "&", "#" or "+" in it
+    # stay part of the query instead of changing it. Nominatim's usage
+    # policy requires a descriptive User-Agent.
+    if ! response=$(curl -fsS --proto '=https' --max-time 15 --get \
+            -H "User-Agent: send_location.sh/1.0" \
+            --data-urlencode "q=${city}" \
+            --data "format=json" --data "limit=1" \
+            "https://nominatim.openstreetmap.org/search" 2>&1); then
+        die "Could not reach OpenStreetMap: ${response//[[:cntrl:]]/}"
+    fi
 
     if [ -z "$response" ] || [ "$response" = "[]" ]; then
         die "City '$city' not found. Try adding a region, e.g. \"Springfield, Illinois\"."
     fi
 
-    # Emit "lat,lon<TAB>display name"
-    local parsed=$(echo "$response" | python3 -c '
-import sys, json
+    # Emit "lat,lon<TAB>display name", only for coordinates that are plain
+    # numbers in range: they are handed to simctl as they are.
+    parsed=$(print -r -- "$response" | python3 -c "$CLEAN_PY"'
+import sys, json, re
+NUM = re.compile(r"-?[0-9]{1,3}(\.[0-9]+)?")
 try:
-    data = json.load(sys.stdin)
-    if data:
-        d = data[0]
-        print(d["lat"] + "," + d["lon"], d.get("display_name", ""), sep="\t")
+    d = json.load(sys.stdin)[0]
+    lat, lon = str(d["lat"]), str(d["lon"])
+    if (NUM.fullmatch(lat) and NUM.fullmatch(lon)
+            and abs(float(lat)) <= 90 and abs(float(lon)) <= 180):
+        print(lat + "," + lon, clean(d.get("display_name", "")), sep="\t")
 except Exception:
     pass
 ')
@@ -151,13 +170,13 @@ except Exception:
 # --- Simulator discovery ---------------------------------------------------
 # Prints "udid<TAB>name" for every booted simulator
 get_booted_simulators() {
-    xcrun simctl list devices booted -j | python3 -c '
+    xcrun simctl list devices booted -j | python3 -c "$CLEAN_PY"'
 import sys, json
 data = json.load(sys.stdin)
 for devices in data["devices"].values():
     for d in devices:
         if d.get("state") == "Booted":
-            print(d["udid"], d["name"], sep="\t")
+            print(clean(d["udid"]), clean(d["name"]), sep="\t")
 '
 }
 
@@ -169,7 +188,9 @@ list_booted() {
             "$C_BOLD" "$name" "$C_RESET" "$C_GRAY" "$udid" "$C_RESET" >&2
         any=1
     done < <(get_booted_simulators)
-    [ "$any" -eq 0 ] && info "(none)"
+    # An if, not `[ ] &&`: a false test as the last command would be the
+    # function's exit status, and set -e would end the script with it.
+    if [ "$any" -eq 0 ]; then info "(none)"; fi
 }
 
 # --- Sending ---------------------------------------------------------------
