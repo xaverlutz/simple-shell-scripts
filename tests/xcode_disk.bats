@@ -77,11 +77,11 @@ EOF
   run "$SCRIPT"
   [ "$status" -eq 0 ]
   for c in derived device-support previews sim-caches caches archives simulators runtimes; do
-    [[ "$output" == *"$c"* ]]
+    [[ "$output" == *"$c"* ]] || false
   done
-  [[ "$output" =~ derived\ +2\.[0-9]\ MB ]]
-  [[ "$output" =~ archives\ +-\  ]]
-  [[ "$output" == *"Total"* ]]
+  [[ "$output" =~ derived\ +2\.[0-9]\ MB ]] || false
+  [[ "$output" =~ archives\ +-\  ]] || false
+  [[ "$output" == *"Total"* ]] || false
 }
 
 @test "counts every DeviceSupport folder and both cache folders" {
@@ -92,8 +92,8 @@ EOF
 
   run "$SCRIPT"
   [ "$status" -eq 0 ]
-  [[ "$output" =~ device-support\ +2\.[0-9]\ MB ]]
-  [[ "$output" =~ caches\ +2\.[0-9]\ MB ]]
+  [[ "$output" =~ device-support\ +2\.[0-9]\ MB ]] || false
+  [[ "$output" =~ caches\ +2\.[0-9]\ MB ]] || false
 }
 
 @test "reads the runtimes' size from simctl and adds it to the total" {
@@ -101,8 +101,8 @@ EOF
 
   run "$SCRIPT"
   [ "$status" -eq 0 ]
-  [[ "$output" =~ runtimes\ +3\.0\ GB ]]
-  [[ "$output" =~ Total\ +3\.0\ GB ]]
+  [[ "$output" =~ runtimes\ +3\.0\ GB ]] || false
+  [[ "$output" =~ Total\ +3\.0\ GB ]] || false
 }
 
 @test "understands simctl's size units" {
@@ -110,15 +110,15 @@ EOF
     echo "Total Disk Images: 1 (${pair%%:*})" > "$FAKE_RUNTIMES"
     run "$SCRIPT"
     [ "$status" -eq 0 ]
-    [[ "$output" == *"${pair#*:}  Simulator runtimes"* ]]
+    [[ "$output" == *"${pair#*:}  Simulator runtimes"* ]] || false
   done
 }
 
 @test "shows runtimes as unknown when simctl fails" {
   run "$SCRIPT"
   [ "$status" -eq 0 ]
-  [[ "$output" =~ runtimes\ +\? ]]
-  [[ "$output" == *"simctl unavailable"* ]]
+  [[ "$output" =~ runtimes\ +\? ]] || false
+  [[ "$output" == *"simctl unavailable"* ]] || false
 }
 
 @test "mentions how many simulators are unavailable" {
@@ -126,7 +126,7 @@ EOF
 
   run "$SCRIPT"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"2 unavailable"* ]]
+  [[ "$output" == *"2 unavailable"* ]] || false
 }
 
 # --- List ------------------------------------------------------------------
@@ -137,12 +137,12 @@ EOF
 
   run "$SCRIPT" --list derived
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Big"* ]] && [[ "$output" == *"Small"* ]]
-  [[ "$output" != *"abcdefghijklmnopqrstuvwxyzab"* ]]
+  [[ "$output" == *"Big"* ]] && [[ "$output" == *"Small"* ]] || false
+  [[ "$output" != *"abcdefghijklmnopqrstuvwxyzab"* ]] || false
   big_line=$(grep -n ' Big$' <<< "$output" | cut -d: -f1)
   small_line=$(grep -n ' Small$' <<< "$output" | cut -d: -f1)
   [ "$big_line" -lt "$small_line" ]
-  [[ "$output" == *"in 2 entries"* ]]
+  [[ "$output" == *"in 2 entries"* ]] || false
 }
 
 @test "--list with --older-than leaves out recently used entries" {
@@ -152,9 +152,9 @@ EOF
 
   run "$SCRIPT" --list derived --older-than 30
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Old"* ]]
-  [[ "$output" != *"Fresh"* ]]
-  [[ "$output" == *"in 1 entry"* ]]
+  [[ "$output" == *"Old"* ]] || false
+  [[ "$output" != *"Fresh"* ]] || false
+  [[ "$output" == *"in 1 entry"* ]] || false
 }
 
 @test "--list simulators shows the unavailable ones" {
@@ -162,13 +162,13 @@ EOF
 
   run "$SCRIPT" --list simulators
   [ "$status" -eq 0 ]
-  [[ "$output" == *"$UDID_A"* ]] && [[ "$output" == *"$UDID_B"* ]]
+  [[ "$output" == *"$UDID_A"* ]] && [[ "$output" == *"$UDID_B"* ]] || false
 }
 
 @test "--list of an empty category says so" {
   run "$SCRIPT" --list archives
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Nothing in archives"* ]]
+  [[ "$output" == *"Nothing in archives"* ]] || false
 }
 
 # --- Clean -----------------------------------------------------------------
@@ -184,7 +184,7 @@ EOF
   [ -z "$(ls -A "$DEV/Xcode/DerivedData")" ]
   [ -d "$DEV/Xcode/Archives/2026-01-01/App.xcarchive" ]
   [ -d "$DEV/Xcode/iOS DeviceSupport/iPhone15,2 18.1" ]
-  [[ "$output" == *"Freed about"* ]]
+  [[ "$output" == *"Freed about"* ]] || false
 }
 
 @test "--clean safe covers the safe categories but never archives" {
@@ -237,7 +237,7 @@ EOF
   run "$SCRIPT" --clean derived --older-than 30 --yes
   [ "$status" -eq 0 ]
   [ -d "$DEV/Xcode/DerivedData/App-abcdefghijklmnopqrstuvwxyzab" ]
-  [[ "$output" == *"Nothing to delete"* ]]
+  [[ "$output" == *"Nothing to delete"* ]] || false
 }
 
 @test "--clean simulators deletes the unavailable ones through simctl" {
@@ -251,7 +251,7 @@ EOF
   [ "$status" -eq 0 ]
   grep -qx "simctl delete unavailable" "$XCRUN_LOG"
   [ ! -e "$DEV/CoreSimulator/Devices/$UDID_A" ]
-  [[ "$output" == *"Freed about $(( kb_a + kb_b )) KB"* ]]
+  [[ "$output" == *"Freed about $(( kb_a + kb_b )) KB"* ]] || false
 }
 
 @test "--clean simulators reports failure when simctl fails" {
@@ -260,7 +260,7 @@ EOF
 
   run "$SCRIPT" --clean simulators --yes
   [ "$status" -eq 1 ]
-  [[ "$output" == *"simctl delete unavailable failed"* ]]
+  [[ "$output" == *"simctl delete unavailable failed"* ]] || false
   [ -d "$DEV/CoreSimulator/Devices/$UDID_A" ]
 }
 
@@ -278,7 +278,7 @@ EOF
 @test "says so when there is nothing to delete" {
   run "$SCRIPT" --clean safe --yes
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Nothing to delete"* ]]
+  [[ "$output" == *"Nothing to delete"* ]] || false
 }
 
 # --- Safety ----------------------------------------------------------------
@@ -291,9 +291,9 @@ EOF
   [ "$status" -eq 0 ]
   [ -d "$DEV/Xcode/DerivedData/App-abcdefghijklmnopqrstuvwxyzab" ]
   [ -d "$DEV/CoreSimulator/Devices/$UDID_A" ]
-  [[ "$output" == *"derived/App"* ]]
-  [[ "$output" == *"simulators/$UDID_A"* ]]
-  [[ "$output" == *"Nothing was deleted"* ]]
+  [[ "$output" == *"derived/App"* ]] || false
+  [[ "$output" == *"simulators/$UDID_A"* ]] || false
+  [[ "$output" == *"Nothing was deleted"* ]] || false
   ! grep -q "simctl delete" "$XCRUN_LOG"
 }
 
@@ -303,7 +303,7 @@ EOF
   run "$SCRIPT" --clean derived < /dev/null
   [ "$status" -eq 1 ]
   [ -d "$DEV/Xcode/DerivedData/App-abcdefghijklmnopqrstuvwxyzab" ]
-  [[ "$output" == *"Refusing to delete"* ]]
+  [[ "$output" == *"Refusing to delete"* ]] || false
 }
 
 @test "an unknown category stops before anything is deleted" {
@@ -312,41 +312,41 @@ EOF
   run "$SCRIPT" --clean derived,dervied --yes
   [ "$status" -eq 1 ]
   [ -d "$DEV/Xcode/DerivedData/App-abcdefghijklmnopqrstuvwxyzab" ]
-  [[ "$output" == *"Unknown category: dervied"* ]]
+  [[ "$output" == *"Unknown category: dervied"* ]] || false
 }
 
 @test "runtimes can't be cleaned, with a pointer to where they can" {
   run "$SCRIPT" --clean runtimes --yes
   [ "$status" -eq 1 ]
-  [[ "$output" == *"Xcode › Settings › Components"* ]]
+  [[ "$output" == *"Xcode › Settings › Components"* ]] || false
 }
 
 @test "rejects a bad --older-than" {
   for v in abc 0 -5 3.5; do
     run "$SCRIPT" --clean derived --older-than "$v" --yes
     [ "$status" -eq 1 ]
-    [[ "$output" == *"--older-than needs a number of days"* ]]
+    [[ "$output" == *"--older-than needs a number of days"* ]] || false
   done
 }
 
 @test "rejects --clean and --list together" {
   run "$SCRIPT" --clean derived --list derived
   [ "$status" -eq 1 ]
-  [[ "$output" == *"not both"* ]]
+  [[ "$output" == *"not both"* ]] || false
 }
 
 @test "options that need a value say so" {
   run "$SCRIPT" --clean
   [ "$status" -eq 1 ]
-  [[ "$output" == *"--clean requires a value"* ]]
+  [[ "$output" == *"--clean requires a value"* ]] || false
 }
 
 @test "unknown arguments are reported on stderr, not stdout" {
   run --separate-stderr "$SCRIPT" --cleanup
   [ "$status" -eq 1 ]
   [ -z "$output" ]
-  [[ "$stderr" == *"Unknown argument: --cleanup"* ]]
-  [[ "$stderr" == *"Usage:"* ]]
+  [[ "$stderr" == *"Unknown argument: --cleanup"* ]] || false
+  [[ "$stderr" == *"Usage:"* ]] || false
 }
 
 # --- Help ------------------------------------------------------------------
@@ -354,6 +354,6 @@ EOF
 @test "--help prints usage and the categories" {
   run "$SCRIPT" --help
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Usage:"* ]]
-  [[ "$output" == *"device-support"* ]]
+  [[ "$output" == *"Usage:"* ]] || false
+  [[ "$output" == *"device-support"* ]] || false
 }
