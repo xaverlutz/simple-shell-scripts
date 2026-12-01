@@ -36,13 +36,13 @@ make_build_dir() {
   [ "$status" -eq 0 ]
   [ ! -e .build ]
   [ -f Package.swift ]
-  [[ "$output" == *".build folder deleted"* ]]
+  [[ "$output" == *".build folder deleted"* ]] || false
 }
 
 @test "warns and exits 0 when there is no .build folder" {
   run "$SCRIPT"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"nothing to delete"* ]]
+  [[ "$output" == *"nothing to delete"* ]] || false
 }
 
 @test "only looks in the current directory, not in subfolders" {
@@ -51,7 +51,7 @@ make_build_dir() {
   run "$SCRIPT"
   [ "$status" -eq 0 ]
   [ -d nested/.build ]
-  [[ "$output" == *"nothing to delete"* ]]
+  [[ "$output" == *"nothing to delete"* ]] || false
 }
 
 # --- Safety ----------------------------------------------------------------
@@ -81,15 +81,15 @@ make_build_dir() {
   run "$SCRIPT" --dry-run
   [ "$status" -eq 1 ]
   [ -d .build ]
-  [[ "$output" == *"Unknown argument: --dry-run"* ]]
+  [[ "$output" == *"Unknown argument: --dry-run"* ]] || false
 }
 
 @test "unknown arguments are reported on stderr, not stdout" {
   run --separate-stderr "$SCRIPT" --dry-run
   [ "$status" -eq 1 ]
   [ -z "$output" ]
-  [[ "$stderr" == *"Unknown argument: --dry-run"* ]]
-  [[ "$stderr" == *"Usage:"* ]]
+  [[ "$stderr" == *"Unknown argument: --dry-run"* ]] || false
+  [[ "$stderr" == *"Usage:"* ]] || false
 }
 
 # --- Help ------------------------------------------------------------------
@@ -100,5 +100,5 @@ make_build_dir() {
   run "$SCRIPT" --help
   [ "$status" -eq 0 ]
   [ -d .build ]
-  [[ "$output" == *"Usage:"* ]]
+  [[ "$output" == *"Usage:"* ]] || false
 }

@@ -1,19 +1,32 @@
 #!/bin/bash
 
 # Colors and formatting
-BOLD='\033[1m'
-DIM='\033[2m'
-GREEN='\033[0;32m'
-RED='\033[0;31m'
-YELLOW='\033[0;33m'
-CYAN='\033[0;36m'
-RESET='\033[0m'
+BOLD=$'\033[1m'
+DIM=$'\033[2m'
+GREEN=$'\033[0;32m'
+RED=$'\033[0;31m'
+YELLOW=$'\033[0;33m'
+CYAN=$'\033[0;36m'
+RESET=$'\033[0m'
 
-log()     { echo -e "${BOLD}${CYAN}▶${RESET} $1"; }
-success() { echo -e "${BOLD}${GREEN}✅ $1${RESET}"; }
-error()   { echo -e "${BOLD}${RED}❌ $1${RESET}" >&2; }
-warning() { echo -e "${BOLD}${YELLOW}⚠ $1${RESET}" >&2; }
-git_log() { echo -e "${DIM}  $1${RESET}"; }
+log()     { printf '%s\n' "${BOLD}${CYAN}▶${RESET} $1"; }
+success() { printf '%s\n' "${BOLD}${GREEN}✅ $1${RESET}"; }
+error()   { printf '%s\n' "${BOLD}${RED}❌ $1${RESET}" >&2; }
+warning() { printf '%s\n' "${BOLD}${YELLOW}⚠ $1${RESET}" >&2; }
+
+# Output from git, which can carry text from whoever wrote the commits or
+# runs the remote: file names, commit subjects, "remote:" messages. Printed
+# with %s so git's own quoting of odd characters ("\033") stays text, and
+# with control characters removed, so none of it can drive the terminal
+# (retitle it, rewrite the screen, or set the clipboard via OSC 52).
+git_log() {
+  local line="${1//$'\t'/ }"
+  line="${line//[[:cntrl:]]/}"
+  # 8-bit controls (U+0080-U+009F, e.g. CSI): [[:cntrl:]] misses them
+  # outside UTF-8 locales.
+  line="${line//$'\302'[$'\200'-$'\237']/}"
+  printf '%s\n' "${DIM}  ${line}${RESET}"
+}
 
 # Wrap git calls to prefix output
 run_git() {
@@ -49,20 +62,20 @@ git_step() {
 show_help() {
   cat <<EOF
 
-$(echo -e "${BOLD}Usage:${RESET}") $(basename "$0") [OPTIONS] <branch-name> [base-branch] [commit-message]
+${BOLD}Usage:${RESET} $(basename "$0") [OPTIONS] <branch-name> [base-branch] [commit-message]
 
   Create a new git branch from main (or a specified base branch).
 
-$(echo -e "${BOLD}ARGUMENTS:${RESET}")
+${BOLD}ARGUMENTS:${RESET}
   branch-name           Name of the new branch to create
   base-branch           Name of the base branch to use (default: "main")
   commit-message        Optional commit message to create an initial commit
 
-$(echo -e "${BOLD}OPTIONS:${RESET}")
+${BOLD}OPTIONS:${RESET}
   -h, --help            Show this help message and exit
   --on-base-branch      Use the currently checked out branch as the base branch
 
-$(echo -e "${BOLD}EXAMPLES:${RESET}")
+${BOLD}EXAMPLES:${RESET}
   $(basename "$0") my-feature
   $(basename "$0") my-feature develop
   $(basename "$0") my-feature develop "Initial commit"

@@ -57,6 +57,12 @@ branch_exists() {
   git show-ref --verify --quiet "refs/heads/$1"
 }
 
+# The opposite as its own check: bats doesn't fail a test on a `! cmd` line
+# unless it is the test's last line.
+branch_missing() {
+  ! branch_exists "$1"
+}
+
 current_branch() {
   git rev-parse --abbrev-ref HEAD
 }
@@ -75,7 +81,7 @@ subject_of() {
   [ "$(current_branch)" = "feature" ]
   [ "$(subject_of feature)" = "teammate work" ]
   [ "$(subject_of main)" = "teammate work" ]
-  [[ "$output" == *"created successfully"* ]]
+  [[ "$output" == *"created successfully"* ]] || false
 }
 
 @test "branches off main even when started on another branch" {
@@ -139,7 +145,7 @@ subject_of() {
   [ "$status" -eq 0 ]
   [ "$(current_branch)" = "feature" ]
   [ "$(subject_of feature)" = "local topic work" ]
-  [[ "$output" == *"not on origin"* ]]
+  [[ "$output" == *"not on origin"* ]] || false
 }
 
 @test "--on-base-branch refuses to run on a detached HEAD" {
@@ -147,8 +153,8 @@ subject_of() {
 
   run "$SCRIPT" --on-base-branch feature
   [ "$status" -eq 1 ]
-  ! branch_exists feature
-  [[ "$output" == *"Not on a branch"* ]]
+  branch_missing feature
+  [[ "$output" == *"Not on a branch"* ]] || false
 }
 
 # --- Regressions -----------------------------------------------------------
@@ -159,7 +165,7 @@ subject_of() {
   run "$SCRIPT" feature
   [ "$status" -eq 1 ]
   [ "$(current_branch)" = "main" ]
-  [[ "$output" == *"already exists"* ]]
+  [[ "$output" == *"already exists"* ]] || false
 }
 
 @test "creates a branch whose name is part of an existing one" {
@@ -185,9 +191,9 @@ subject_of() {
   # was checked out, then reported success.
   run "$SCRIPT" feature nope
   [ "$status" -eq 1 ]
-  ! branch_exists feature
+  branch_missing feature
   [ "$(current_branch)" = "main" ]
-  [[ "$output" != *"created successfully"* ]]
+  [[ "$output" != *"created successfully"* ]] || false
 }
 
 @test "stops when the base branch can't be fast-forwarded" {
@@ -197,8 +203,8 @@ subject_of() {
 
   run "$SCRIPT" feature
   [ "$status" -eq 1 ]
-  ! branch_exists feature
-  [[ "$output" != *"is up to date"* ]]
+  branch_missing feature
+  [[ "$output" != *"is up to date"* ]] || false
 }
 
 @test "stops on a diverged base branch without merging, and switches back" {
@@ -213,11 +219,11 @@ subject_of() {
 
   run "$SCRIPT" feature
   [ "$status" -eq 1 ]
-  ! branch_exists feature
+  branch_missing feature
   [ "$(current_branch)" = "topic" ]
   [ "$(subject_of main)" = "diverging local work" ]
   [ ! -e .git/MERGE_HEAD ]
-  [[ "$output" == *"Switched back to 'topic'"* ]]
+  [[ "$output" == *"Switched back to 'topic'"* ]] || false
 }
 
 @test "a base that names a folder, not a branch, leaves local edits alone" {
@@ -229,7 +235,7 @@ subject_of() {
 
   run "$SCRIPT" feature src
   [ "$status" -eq 1 ]
-  ! branch_exists feature
+  branch_missing feature
   [ "$(current_branch)" = "topic" ]
   grep -q "unsaved" src/f
 }
@@ -240,9 +246,9 @@ subject_of() {
 
   run "$SCRIPT" feature -f
   [ "$status" -eq 1 ]
-  ! branch_exists feature
+  branch_missing feature
   grep -q "unsaved" README.md
-  [[ "$output" == *"Unknown option: -f"* ]]
+  [[ "$output" == *"Unknown option: -f"* ]] || false
 }
 
 @test "rejects an invalid branch name before touching anything" {
@@ -251,7 +257,7 @@ subject_of() {
   run "$SCRIPT" "bad..name"
   [ "$status" -eq 1 ]
   [ "$(current_branch)" = "topic" ]
-  [[ "$output" == *"not a valid branch name"* ]]
+  [[ "$output" == *"not a valid branch name"* ]] || false
 }
 
 @test "works in a repo without an origin remote" {
@@ -260,7 +266,7 @@ subject_of() {
   run "$SCRIPT" feature
   [ "$status" -eq 0 ]
   [ "$(current_branch)" = "feature" ]
-  [[ "$output" == *"No 'origin' remote"* ]]
+  [[ "$output" == *"No 'origin' remote"* ]] || false
 }
 
 @test "carries on with the local base when origin can't be reached" {
@@ -269,8 +275,8 @@ subject_of() {
   run "$SCRIPT" feature
   [ "$status" -eq 0 ]
   [ "$(current_branch)" = "feature" ]
-  [[ "$output" == *"Could not fetch origin"* ]]
-  [[ "$output" != *"Pulling"* ]]
+  [[ "$output" == *"Could not fetch origin"* ]] || false
+  [[ "$output" != *"Pulling"* ]] || false
 }
 
 @test "reports a failed initial commit but keeps the branch" {
@@ -281,8 +287,8 @@ subject_of() {
   [ "$status" -eq 1 ]
   branch_exists feature
   [ "$(current_branch)" = "feature" ]
-  [[ "$output" == *"initial commit failed"* ]]
-  [[ "$output" != *"created successfully"* ]]
+  [[ "$output" == *"initial commit failed"* ]] || false
+  [[ "$output" != *"created successfully"* ]] || false
 }
 
 # --- Help and environment --------------------------------------------------
@@ -290,20 +296,63 @@ subject_of() {
 @test "prints usage and creates nothing without a branch name" {
   run "$SCRIPT"
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Usage:"* ]]
+  [[ "$output" == *"Usage:"* ]] || false
   [ "$(git branch --format='%(refname:short)')" = "main" ]
 }
 
 @test "--help prints usage even with other arguments" {
   run "$SCRIPT" feature --help
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Usage:"* ]]
-  ! branch_exists feature
+  [[ "$output" == *"Usage:"* ]] || false
+  branch_missing feature
 }
 
 @test "errors when run outside a git repository" {
   cd "$TMP"
   run "$SCRIPT" feature
   [ "$status" -eq 1 ]
-  [[ "$output" == *"Not inside a git repository"* ]]
+  [[ "$output" == *"Not inside a git repository"* ]] || false
+}
+
+# --- Terminal safety -------------------------------------------------------
+
+# Names someone else controls, with an OSC "set window title" sequence, a
+# BEL, and an 8-bit CSI in them.
+ESC_NAME=$'evil\033]0;PWNED\007\302\233name'
+
+# Fails when $1 holds an ESC, BEL or 8-bit CSI other than the script's own
+# color codes (ESC "[" digits "m"). A positive check on purpose: bats does
+# not fail a test on a `! cmd` line unless it is the last one.
+no_foreign_escape() {
+  local stripped
+  stripped=$(printf '%s' "$1" | LC_ALL=C sed -E $'s/\033\\[[0-9;]*m//g')
+  [[ "$stripped" != *$'\033'* && "$stripped" != *$'\007'* && "$stripped" != *$'\302\233'* ]] || false
+}
+
+@test "a pulled file name can't send escape sequences to the terminal" {
+  # git prints the name quoted, as the text "\033]0;..."; echo -e used to
+  # turn that text back into real escape bytes.
+  [ -d "$TMP/other" ] || git clone -q "$TMP/remote.git" "$TMP/other"
+  (
+    cd "$TMP/other"
+    touch "$ESC_NAME"
+    git add . && git commit -qm "add a file"
+    git push -q origin main
+  )
+
+  run "$SCRIPT" my-feature
+  [ "$status" -eq 0 ]
+  no_foreign_escape "$output"
+  [[ "$output" == *"evil"* ]] || false
+}
+
+@test "git_log strips control characters but keeps the text around them" {
+  # Covers what git passes through unquoted, like "remote:" lines and
+  # commit subjects. Load just the color variables and helpers.
+  eval "$(sed -n '/^BOLD=/,/^}/p' "$SCRIPT")"
+
+  run git_log "$ESC_NAME"$'\tcafé'
+  [ "$status" -eq 0 ]
+  no_foreign_escape "$output"
+  [[ "$output" == *"evil]0;PWNEDname café"* ]] || false
 }

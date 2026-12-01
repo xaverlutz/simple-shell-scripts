@@ -60,6 +60,12 @@ branch_exists() {
   git show-ref --verify --quiet "refs/heads/$1"
 }
 
+# The opposite as its own check: bats doesn't fail a test on a `! cmd` line
+# unless it is the test's last line.
+branch_missing() {
+  ! branch_exists "$1"
+}
+
 # --- Regressions -----------------------------------------------------------
 
 @test "keeps a local branch whose commit message contains 'origin'" {
@@ -78,7 +84,7 @@ branch_exists() {
   run "$SCRIPT" --no-fetch --yes
   [ "$status" -eq 0 ]
   branch_exists "scratch"
-  [[ "$output" == *"No stale branches found"* ]]
+  [[ "$output" == *"No stale branches found"* ]] || false
 }
 
 @test "deletes a gone branch whose name is a prefix of a live remote branch" {
@@ -91,7 +97,7 @@ branch_exists() {
 
   run "$SCRIPT" --no-fetch --yes
   [ "$status" -eq 0 ]
-  ! branch_exists "feature-2"
+  branch_missing "feature-2"
   branch_exists "feature"
 }
 
@@ -102,7 +108,7 @@ branch_exists() {
 
   run "$SCRIPT" --no-fetch --yes
   [ "$status" -eq 0 ]
-  [[ "$output" != *"branch '*' not found"* ]]
+  [[ "$output" != *"branch '*' not found"* ]] || false
   branch_exists "current-work"
 }
 
@@ -113,14 +119,14 @@ branch_exists() {
 
   run "$SCRIPT" --no-fetch --yes
   [ "$status" -eq 0 ]
-  ! branch_exists "stale"
-  [[ "$output" == *"Stale branches deleted"* ]]
+  branch_missing "stale"
+  [[ "$output" == *"Stale branches deleted"* ]] || false
 }
 
 @test "reports success when there is nothing to delete" {
   run "$SCRIPT" --no-fetch --yes
   [ "$status" -eq 0 ]
-  [[ "$output" == *"No stale branches found"* ]]
+  [[ "$output" == *"No stale branches found"* ]] || false
 }
 
 @test "skips the current branch even when its upstream is gone" {
@@ -130,7 +136,7 @@ branch_exists() {
   run "$SCRIPT" --no-fetch --yes
   [ "$status" -eq 0 ]
   branch_exists "stale"
-  [[ "$output" == *"current branch"* ]]
+  [[ "$output" == *"current branch"* ]] || false
 }
 
 @test "deletes several stale branches in one run" {
@@ -140,9 +146,9 @@ branch_exists() {
 
   run "$SCRIPT" --no-fetch --yes
   [ "$status" -eq 0 ]
-  ! branch_exists "stale-1"
-  ! branch_exists "stale-2"
-  ! branch_exists "stale-3"
+  branch_missing "stale-1"
+  branch_missing "stale-2"
+  branch_missing "stale-3"
 }
 
 @test "handles branch names containing slashes" {
@@ -150,7 +156,7 @@ branch_exists() {
 
   run "$SCRIPT" --no-fetch --yes
   [ "$status" -eq 0 ]
-  ! branch_exists "feature/JIRA-123"
+  branch_missing "feature/JIRA-123"
 }
 
 # --- Unmerged work ---------------------------------------------------------
@@ -161,7 +167,7 @@ branch_exists() {
   run "$SCRIPT" --no-fetch --yes
   [ "$status" -eq 1 ]
   branch_exists "unmerged"
-  [[ "$output" == *"not fully merged"* ]]
+  [[ "$output" == *"not fully merged"* ]] || false
 }
 
 @test "--force deletes an unmerged branch" {
@@ -169,7 +175,7 @@ branch_exists() {
 
   run "$SCRIPT" --no-fetch --yes --force
   [ "$status" -eq 0 ]
-  ! branch_exists "unmerged"
+  branch_missing "unmerged"
 }
 
 # --- Flags -----------------------------------------------------------------
@@ -180,8 +186,8 @@ branch_exists() {
   run "$SCRIPT" --no-fetch --dry-run
   [ "$status" -eq 0 ]
   branch_exists "stale"
-  [[ "$output" == *"stale"* ]]
-  [[ "$output" == *"Dry run"* ]]
+  [[ "$output" == *"stale"* ]] || false
+  [[ "$output" == *"Dry run"* ]] || false
 }
 
 @test "refuses to delete non-interactively without --yes" {
@@ -190,20 +196,20 @@ branch_exists() {
   run "$SCRIPT" --no-fetch </dev/null
   [ "$status" -eq 1 ]
   branch_exists "stale"
-  [[ "$output" == *"--yes"* ]]
+  [[ "$output" == *"--yes"* ]] || false
 }
 
 @test "--help exits 0 and prints usage" {
   run "$SCRIPT" --help
   [ "$status" -eq 0 ]
-  [[ "$output" == *"Usage:"* ]]
-  [[ "$output" == *"--dry-run"* ]]
+  [[ "$output" == *"Usage:"* ]] || false
+  [[ "$output" == *"--dry-run"* ]] || false
 }
 
 @test "rejects unknown arguments" {
   run "$SCRIPT" --bogus
   [ "$status" -eq 1 ]
-  [[ "$output" == *"Unknown argument"* ]]
+  [[ "$output" == *"Unknown argument"* ]] || false
 }
 
 @test "--remote only considers the named remote" {
@@ -220,7 +226,7 @@ branch_exists() {
 @test "errors on an unknown remote" {
   run "$SCRIPT" --no-fetch --yes --remote nope
   [ "$status" -eq 1 ]
-  [[ "$output" == *"does not exist"* ]]
+  [[ "$output" == *"does not exist"* ]] || false
 }
 
 # --- Environment -----------------------------------------------------------
@@ -229,12 +235,12 @@ branch_exists() {
   cd "$TMP"
   run "$SCRIPT" --no-fetch --yes
   [ "$status" -eq 1 ]
-  [[ "$output" == *"Not inside a git repository"* ]]
+  [[ "$output" == *"Not inside a git repository"* ]] || false
 }
 
 @test "emits no ANSI escapes when output is not a terminal" {
   make_gone_branch "stale"
 
   run "$SCRIPT" --no-fetch --yes
-  [[ "$output" != *$'\033['* ]]
+  [[ "$output" != *$'\033['* ]] || false
 }
