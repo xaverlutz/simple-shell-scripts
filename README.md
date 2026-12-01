@@ -21,6 +21,7 @@ Install once per Mac, update with one command. They carry their shell everywhere
 | 🌱 [`create_branch`](#-create_branch) | New branch from a freshly pulled `main`, optionally with a first commit |
 | 🧹 [`delete_local_branch`](#-delete_local_branch) | Removes local branches whose remote branch is gone |
 | 🧽 [`reset_build`](#-reset_build) | Deletes the `.build` folder of a Swift package |
+| 💾 [`xcode_disk`](#-xcode_disk) | Shows what Xcode and the Simulator keep on your disk, and cleans it up |
 | 📍 [`send_location`](#-send_location) | Sets the iOS Simulator's location from a city name |
 | 📊 [`system_stats`](#-system_stats) | A live, animated dashboard of your Mac's CPU, GPU, memory, temperatures, power, network and disk |
 | 🐢 [`update_shell_scripts`](#-staying-up-to-date) | Updates all of the above to the newest release |
@@ -162,7 +163,32 @@ Deletes `.build` in the current folder. The classic "have you tried turning it o
 reset_build
 ```
 
-### 📍 `send_location`
+### 💾 `xcode_disk`
+
+Measures everything Xcode piles up: DerivedData, device support files, SwiftUI previews, caches, archives, simulators and simulator runtimes. Then it deletes the categories you name.
+
+```bash
+xcode_disk                                   # how much each category takes
+xcode_disk --list derived                    # biggest DerivedData folders, by project
+xcode_disk --clean safe                      # everything Xcode recreates by itself
+xcode_disk --clean derived --older-than 30   # only projects untouched for 30 days
+xcode_disk --clean simulators                # simulators whose runtime is gone
+xcode_disk --clean archives --dry-run        # see what would go, delete nothing
+```
+
+| Category | What it is | `--clean safe` |
+|---|---|:---:|
+| `derived` | DerivedData: build products and indexes | ✓ |
+| `device-support` | Symbols copied from your iPhone, Watch, TV or Vision Pro, copied again on the next connect | ✓ |
+| `previews` | SwiftUI preview builds | ✓ |
+| `sim-caches` | Simulator caches | ✓ |
+| `caches` | Xcode and SwiftPM download caches | ✓ |
+| `archives` | Your archives, which hold the dSYMs for symbolicating crashes of shipped builds | Only by name |
+| `simulators` | Simulator devices. Cleaning deletes the ones whose runtime is gone | Only by name |
+| `runtimes` | Simulator runtimes. Reported only; remove them in Xcode › Settings › Components | No |
+
+It asks before deleting anything (`--yes` skips the question). With `--older-than`, an entry counts as unused only when nothing in its top two levels changed in that many days.
+
 
 Looks up a city with OpenStreetMap and sends its coordinates to your iOS Simulators. With no device given, every booted simulator gets it.
 
@@ -247,6 +273,10 @@ make coverage    # tests + line coverage report in coverage/ (COVERAGE_MIN=N to 
 | `SIMPLE_SHELL_SCRIPTS_DIR` | `~/.local/share/simple-shell-scripts` | Where a fresh install clones to |
 
 </details>
+
+## 🗺️ What's next
+
+Ideas for new scripts and the tests still missing are collected in [ROADMAP.md](ROADMAP.md).
 
 ## 🏷️ Releasing
 
