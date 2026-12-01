@@ -189,6 +189,7 @@ xcode_disk --clean archives --dry-run        # see what would go, delete nothing
 
 It asks before deleting anything (`--yes` skips the question). With `--older-than`, an entry counts as unused only when nothing in its top two levels changed in that many days.
 
+### 📍 `send_location`
 
 Looks up a city with OpenStreetMap and sends its coordinates to your iOS Simulators. With no device given, every booted simulator gets it.
 
