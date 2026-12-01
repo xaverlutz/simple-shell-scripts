@@ -172,6 +172,11 @@ jobs:
           reset_build --help
           send_location --help
           system_stats --help
+          xcode_disk --help
+
+      - name: xcode_disk reports this runner's Xcode
+        run: |
+          "$RUNNER_TEMP/prefix/bin/xcode_disk"
 
       - name: system_stats prints a snapshot
         run: |
