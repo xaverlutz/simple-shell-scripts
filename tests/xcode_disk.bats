@@ -242,12 +242,16 @@ EOF
 
 @test "--clean simulators deletes the unavailable ones through simctl" {
   make_unavailable_sims
+  # du counts a block for each folder on ext4 but not on APFS, so measure
+  # rather than hard-code 128 KB.
+  kb_a=$(du -sk "$DEV/CoreSimulator/Devices/$UDID_A" | awk '{ print $1 }')
+  kb_b=$(du -sk "$DEV/CoreSimulator/Devices/$UDID_B" | awk '{ print $1 }')
 
   run "$SCRIPT" --clean simulators --yes
   [ "$status" -eq 0 ]
   grep -qx "simctl delete unavailable" "$XCRUN_LOG"
   [ ! -e "$DEV/CoreSimulator/Devices/$UDID_A" ]
-  [[ "$output" == *"Freed about 128 KB"* ]]
+  [[ "$output" == *"Freed about $(( kb_a + kb_b )) KB"* ]]
 }
 
 @test "--clean simulators reports failure when simctl fails" {
