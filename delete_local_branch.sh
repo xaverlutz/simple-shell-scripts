@@ -23,7 +23,22 @@ log()     { printf '%s\n' "${BOLD}${CYAN}▶${RESET} $1"; }
 success() { printf '%s\n' "${BOLD}${GREEN}✅ $1${RESET}"; }
 error()   { printf '%s\n' "${BOLD}${RED}❌ $1${RESET}" >&2; }
 warning() { printf '%s\n' "${BOLD}${YELLOW}⚠ $1${RESET}"; }
-git_log() { printf '%s\n' "${DIM}  $1${RESET}"; }
+
+# Text from git, which can carry what others chose: branch names anyone with
+# push access picked, "remote:" messages from whoever runs the remote. Tabs
+# and newlines become spaces and other control characters are dropped, so
+# none of it can drive the terminal (retitle it, rewrite the screen, or set
+# the clipboard via OSC 52).
+clean_text() {
+  local s="${1//[$'\t\n']/ }"
+  s="${s//[[:cntrl:]]/}"
+  # 8-bit controls (U+0080-U+009F, e.g. CSI): [[:cntrl:]] misses them
+  # outside UTF-8 locales.
+  s="${s//$'\302'[$'\200'-$'\237']/}"
+  printf '%s' "$s"
+}
+
+git_log() { printf '%s\n' "${DIM}  $(clean_text "$1")${RESET}"; }
 
 # --- Options ---------------------------------------------------------------
 REMOTE="origin"
@@ -117,7 +132,7 @@ while IFS= read -r branch; do
 done <<< "$candidates"
 
 if [ -n "$skipped_current" ]; then
-  warning "Skipping '${skipped_current}' — it is the current branch."
+  warning "Skipping '$(clean_text "$skipped_current")' — it is the current branch."
 fi
 
 if [ ${#branches[@]} -eq 0 ]; then
@@ -160,9 +175,9 @@ for branch in "${branches[@]}"; do
   else
     failed=$((failed + 1))
     if [ "$FORCE" != true ]; then
-      warning "Kept '${branch}' — not fully merged. Use --force to delete it anyway."
+      warning "Kept '$(clean_text "$branch")' — not fully merged. Use --force to delete it anyway."
     else
-      error "Could not delete '${branch}': $output"
+      error "Could not delete '$(clean_text "$branch")': $(clean_text "$output")"
     fi
   fi
 done

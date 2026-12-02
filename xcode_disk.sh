@@ -28,6 +28,20 @@ error()   { printf '%s\n' "${BOLD}${RED}❌ $1${RESET}" >&2; }
 warning() { printf '%s\n' "${BOLD}${YELLOW}⚠ $1${RESET}"; }
 detail()  { printf '%s\n' "${DIM}  $1${RESET}"; }
 
+# Folder names come from whoever named the project, scheme or package, so
+# they can hold anything but "/". Tabs and newlines become spaces, so a name
+# stays on one line of the list (whose lines are "size<TAB>name"), and other
+# control characters are dropped, so no name can drive the terminal
+# (retitle it, rewrite the screen, or set the clipboard via OSC 52).
+clean_text() {
+  local s="${1//[$'\t\n']/ }"
+  s="${s//[[:cntrl:]]/}"
+  # 8-bit controls (U+0080-U+009F, e.g. CSI): [[:cntrl:]] misses them
+  # outside UTF-8 locales.
+  s="${s//$'\302'[$'\200'-$'\237']/}"
+  printf '%s' "$s"
+}
+
 # --- Categories ------------------------------------------------------------
 DEV="$HOME/Library/Developer"
 CACHES="$HOME/Library/Caches"
@@ -228,7 +242,7 @@ display_name() {
   if [ "$1" = derived ]; then
     name=$(printf '%s' "$name" | sed 's/-[a-z]\{28\}$//')
   fi
-  printf '%s' "$name"
+  clean_text "$name"
 }
 
 validate_category() {
@@ -329,6 +343,9 @@ list_category() {
   local count
   count=$(printf '%s' "$lines" | grep -c .)
   while IFS=$'\t' read -r kb e; do
+    # Only a plain number goes into $(( )): bash runs $(...) found in an
+    # array subscript there, e.g. in a value like "X[$(cmd)]".
+    case "$kb" in ''|*[!0-9]*) continue ;; esac
     total=$(( total + kb ))
     if [ "$shown" -lt "$LIST_LIMIT" ]; then
       printf '  %10s  %s\n' "$(human "$kb")" "$e"
@@ -434,7 +451,7 @@ clean() {
       rm -rf -- "${paths[$i]}" 2>/dev/null || true
       if [ -e "${paths[$i]}" ] || [ -L "${paths[$i]}" ]; then
         failed=$((failed + 1))
-        error "Could not delete ${paths[$i]}"
+        error "Could not delete $(clean_text "${paths[$i]}")"
       else
         freed=$((freed + kbs[i]))
       fi

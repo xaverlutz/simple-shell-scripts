@@ -244,3 +244,42 @@ branch_missing() {
   run "$SCRIPT" --no-fetch --yes
   [[ "$output" != *$'\033['* ]] || false
 }
+
+# --- Terminal safety -------------------------------------------------------
+
+# Git refuses ASCII control characters in branch names, but lets through
+# UTF-8 bytes like the 8-bit CSI (\302\233), which some terminals act on.
+C1_BRANCH=$'evil\302\2332J'
+
+# Fails when $1 holds an ESC, BEL or 8-bit CSI. NO_COLOR is set, so the
+# script prints no escapes of its own. A positive check on purpose: bats
+# does not fail a test on a `! cmd` line unless it is the last one.
+no_escape() {
+  [[ "$1" != *$'\033'* && "$1" != *$'\007'* && "$1" != *$'\302\233'* ]] || false
+}
+
+@test "a branch name someone pushed can't send escape sequences to the terminal" {
+  # Someone else deletes it on the remote, so fetch --prune prints it too.
+  git checkout -q -b "$C1_BRANCH"
+  git push -q -u origin "$C1_BRANCH"
+  git checkout -q main
+  git clone -q "$TMP/remote.git" "$TMP/other"
+  git -C "$TMP/other" push -q origin --delete "$C1_BRANCH"
+
+  run "$SCRIPT" --yes
+  [ "$status" -eq 0 ]
+  no_escape "$output"
+  [[ "$output" == *"evil2J"* ]] || false
+  branch_missing "$C1_BRANCH"
+}
+
+@test "git_log strips control characters but keeps the text around them" {
+  # Covers what git passes through as it is, like "remote:" lines. Load
+  # just the color variables and helpers.
+  eval "$(sed -n '/^BOLD=""/,/^git_log()/p' "$SCRIPT")"
+
+  run git_log $'remote: \033]0;PWNED\007\302\233x\tcafé'
+  [ "$status" -eq 0 ]
+  no_escape "$output"
+  [[ "$output" == *"remote: ]0;PWNEDx café"* ]] || false
+}
