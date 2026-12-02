@@ -357,3 +357,48 @@ EOF
   [[ "$output" == *"Usage:"* ]] || false
   [[ "$output" == *"device-support"* ]] || false
 }
+
+# --- Names from elsewhere --------------------------------------------------
+
+# A folder name someone else picked (the project, scheme or package name),
+# with an OSC "set window title" sequence, a BEL, and an 8-bit CSI in it.
+ESC_NAME=$'Evil\033]0;PWNED\007\302\233name'
+
+# Fails when $1 holds an ESC, BEL or 8-bit CSI. NO_COLOR is set, so the
+# script prints no escapes of its own. A positive check on purpose: bats
+# does not fail a test on a `! cmd` line unless it is the last one.
+no_escape() {
+  [[ "$1" != *$'\033'* && "$1" != *$'\007'* && "$1" != *$'\302\233'* ]] || false
+}
+
+@test "--list can't send escape sequences from a folder name to the terminal" {
+  make_entry "$DEV/Xcode/DerivedData/${ESC_NAME}-abcdefghijklmnopqrstuvwxyzab"
+
+  run "$SCRIPT" --list derived
+  [ "$status" -eq 0 ]
+  no_escape "$output"
+  [[ "$output" == *"Evil]0;PWNEDname"* ]] || false
+}
+
+@test "--dry-run can't send escape sequences from a folder name to the terminal" {
+  make_entry "$DEV/Xcode/Archives/$ESC_NAME"
+
+  run "$SCRIPT" --clean archives --dry-run
+  [ "$status" -eq 0 ]
+  no_escape "$output"
+  [[ "$output" == *"archives/Evil]0;PWNEDname"* ]] || false
+}
+
+@test "--list runs no code from a folder name with a newline and a tab" {
+  # The list keeps "size<TAB>name" lines. A newline used to start a line of
+  # its own, whose "size" went into $(( )), where bash runs $(...) found in
+  # an array subscript.
+  cd "$TMP"
+  make_entry "$DEV/Xcode/DerivedData/a"$'\n''BASH_VERSINFO[$(echo ran >> marker)]'$'\t''b'
+
+  run "$SCRIPT" --list derived
+  [ "$status" -eq 0 ]
+  [ ! -e "$TMP/marker" ]
+  [[ "$output" == *"in 1 entry"* ]] || false
+  [[ "$output" == *'a BASH_VERSINFO[$(echo ran >> marker)] b'* ]] || false
+}
